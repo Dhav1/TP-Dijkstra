@@ -10,6 +10,7 @@ de banco.py e grafo.py diretamente.
 """
 
 import html
+import importlib
 import os
 import time
 
@@ -19,7 +20,10 @@ import streamlit as st
 import banco
 import grafo
 import ibge
-from visualizacao import desenhar_grafo
+import visualizacao
+
+importlib.reload(visualizacao)
+desenhar_grafo = visualizacao.desenhar_grafo
 
 st.set_page_config(page_title="Rotas entre cidades", page_icon="🛣️", layout="wide")
 
@@ -154,33 +158,35 @@ with aba_cidades:
 # ---------------------------------------------------------------------------
 
 with aba_estradas:
-    col_cadastro, col_remocao = st.columns(2, gap="large")
+    st.subheader("Cadastrar estrada")
+    with st.form("form_estrada", clear_on_submit=True):
+        col_a, col_b, col_km, col_botao = st.columns(
+            [1, 1, 1, 0.8], gap="medium", vertical_alignment="bottom"
+        )
+        cidade_a = col_a.text_input("Cidade A (nome ou id)")
+        cidade_b = col_b.text_input("Cidade B (nome ou id)")
+        # sem valor mínimo de propósito: a validação fica no banco.py (teste 9)
+        km = col_km.number_input("Distância (km)", value=10, step=1)
+        if col_botao.form_submit_button("Cadastrar estrada", width="stretch"):
+            try:
+                a, b, d = banco.cadastrar_estrada(cidade_a, cidade_b, km)
+                st.success(f"Estrada {a} – {b} ({d} km) cadastrada.")
+            except banco.ErroValidacao as erro:
+                st.error(str(erro))
 
-    with col_cadastro:
-        st.subheader("Cadastrar estrada")
-        with st.form("form_estrada", clear_on_submit=True):
-            cidade_a = st.text_input("Cidade A (nome ou id)")
-            cidade_b = st.text_input("Cidade B (nome ou id)")
-            # sem valor mínimo de propósito: a validação fica no banco.py (teste 9)
-            km = st.number_input("Distância (km)", value=10, step=1)
-            if st.form_submit_button("Cadastrar estrada"):
-                try:
-                    a, b, d = banco.cadastrar_estrada(cidade_a, cidade_b, km)
-                    st.success(f"Estrada {a} – {b} ({d} km) cadastrada.")
-                except banco.ErroValidacao as erro:
-                    st.error(str(erro))
-
-    with col_remocao:
-        st.subheader("Remover estrada")
-        with st.form("form_remover_estrada", clear_on_submit=True):
-            cidade_a = st.text_input("Cidade A (nome ou id)", key="rem_a")
-            cidade_b = st.text_input("Cidade B (nome ou id)", key="rem_b")
-            if st.form_submit_button("Remover estrada"):
-                try:
-                    a, b, d = banco.remover_estrada(cidade_a, cidade_b)
-                    st.success(f"Estrada {a} – {b} ({d} km) removida.")
-                except banco.ErroValidacao as erro:
-                    st.error(str(erro))
+    st.subheader("Remover estrada")
+    with st.form("form_remover_estrada", clear_on_submit=True):
+        col_a, col_b, col_botao = st.columns(
+            [1, 1, 0.8], gap="medium", vertical_alignment="bottom"
+        )
+        cidade_a = col_a.text_input("Cidade A (nome ou id)", key="rem_a")
+        cidade_b = col_b.text_input("Cidade B (nome ou id)", key="rem_b")
+        if col_botao.form_submit_button("Remover estrada", width="stretch"):
+            try:
+                a, b, d = banco.remover_estrada(cidade_a, cidade_b)
+                st.success(f"Estrada {a} – {b} ({d} km) removida.")
+            except banco.ErroValidacao as erro:
+                st.error(str(erro))
 
     st.divider()
     st.subheader("Estradas cadastradas")
@@ -290,7 +296,9 @@ with aba_rota:
             st.dataframe(linhas, hide_index=True, width="stretch")
 
     caminho = resultado.caminho if resultado and resultado.existe_rota else None
-    figura = desenhar_grafo(cidades, estradas, caminho)
+    figura = desenhar_grafo(
+        cidades, estradas, caminho, tema_escuro=st.get_option("theme.base") == "dark"
+    )
     st.pyplot(figura, width="stretch")
     plt.close(figura)
 
@@ -314,7 +322,9 @@ with aba_lista:
              for c in cidades],
             hide_index=True, width="stretch",
         )
-        figura = desenhar_grafo(cidades, estradas)
+        figura = desenhar_grafo(
+            cidades, estradas, tema_escuro=st.get_option("theme.base") == "dark"
+        )
         st.pyplot(figura, width="stretch")
         plt.close(figura)
 
